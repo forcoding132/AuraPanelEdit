@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Aura Events Admin{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="dashboard-header text-center">
+            <h2 class="mb-0"><i class="bi bi-search"></i> Ticket Search Dashboard</h2>
+        </div>
+        
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-ticket-detailed"></i> Search Ticket</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row g-3">
+                        <div class="col-md-9">
+                            <input type="text" class="form-control form-control-lg" name="serial_number" 
+                                   placeholder="Enter Ticket Serial Number" required autofocus>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-lg w-100">
+                                <i class="bi bi-search"></i> Search
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            <h5><i class="bi bi-exclamation-triangle"></i> {{ error }}</h5>
+        </div>
+        {% endif %}
+
+        {% if ticket %}
+        <div class="card shadow ticket-result">
+            <div class="card-header">
+                <h4 class="mb-0"><i class="bi bi-check-circle"></i> Ticket Details</h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <p class="mb-2"><strong><i class="bi bi-hash"></i> Serial Number:</strong> {{ ticket.serial_number }}</p>
+                        <p class="mb-2"><strong><i class="bi bi-person"></i> Buyer Name:</strong> {{ ticket.buyer_name }}</p>
+                        <p class="mb-2"><strong><i class="bi bi-telephone"></i> Contact Number:</strong> {{ ticket.contact_number }}</p>
+                        <p class="mb-2"><strong><i class="bi bi-tag"></i> Ticket Type:</strong> <span class="badge bg-info">{{ ticket.ticket_type }}</span></p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <p class="mb-2"><strong><i class="bi bi-credit-card"></i> Payment Status:</strong> 
+                            <span class="badge payment-{{ ticket.payment_status.lower() }}">{{ ticket.payment_status }}</span>
+                        </p>
+                        <p class="mb-2"><strong><i class="bi bi-calendar"></i> Purchase Date:</strong> {{ ticket.purchase_date.strftime('%Y-%m-%d %H:%M') if ticket.purchase_date else 'N/A' }}</p>
+                        <p class="mb-2"><strong><i class="bi bi-check2-square"></i> Check-in Status:</strong> 
+                            {% if ticket.checked_in %}
+                                <span class="badge bg-success">✅ Checked In</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Not Checked In</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                
+                {% if not ticket.checked_in %}
+                <div class="mt-4 text-center">
+                    <form method="POST" action="{{ url_for('mark_used', serial_number=ticket.serial_number) }}">
+                        <button type="submit" class="btn btn-success btn-lg">
+                            <i class="bi bi-check-circle-fill"></i> Mark as Checked In
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

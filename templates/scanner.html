@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}QR Scanner - Aura Events Admin{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="dashboard-header text-center">
+            <h2 class="mb-0"><i class="bi bi-qr-code-scan"></i> QR Code Scanner</h2>
+        </div>
+        
+        <div class="card shadow mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-camera"></i> Scanner</h5>
+            </div>
+            <div class="card-body">
+                <div id="reader" style="width: 100%; max-width: 600px; margin: 0 auto;"></div>
+                <div id="scanner-status" class="mt-3 text-center">
+                    <p class="text-muted"><i class="bi bi-info-circle"></i> Position the QR code within the camera view</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="ticket-details" style="display: none;">
+            <div class="card shadow ticket-result">
+                <div class="card-header">
+                    <h4 class="mb-0"><i class="bi bi-check-circle"></i> Scanned Ticket Details</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <p class="mb-2"><strong><i class="bi bi-hash"></i> Serial Number:</strong> <span id="ticket-serial"></span></p>
+                            <p class="mb-2"><strong><i class="bi bi-person"></i> Buyer Name:</strong> <span id="ticket-buyer"></span></p>
+                            <p class="mb-2"><strong><i class="bi bi-telephone"></i> Contact Number:</strong> <span id="ticket-contact"></span></p>
+                            <p class="mb-2"><strong><i class="bi bi-tag"></i> Ticket Type:</strong> <span id="ticket-type"></span></p>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <p class="mb-2"><strong><i class="bi bi-credit-card"></i> Payment Status:</strong> <span id="ticket-payment"></span></p>
+                            <p class="mb-2"><strong><i class="bi bi-calendar"></i> Purchase Date:</strong> <span id="ticket-date"></span></p>
+                            <p class="mb-2"><strong><i class="bi bi-check2-square"></i> Check-in Status:</strong> <span id="ticket-checkin"></span></p>
+                        </div>
+                    </div>
+                    
+                    <div id="checkin-button-container" class="mt-4 text-center">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ticket-not-found" style="display: none;">
+            <div class="alert alert-danger mt-3">
+                <h5><i class="bi bi-x-circle"></i> Invalid Ticket Serial Number</h5>
+                <p>The scanned QR code does not match any ticket in the system.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let html5QrcodeScanner;
+
+function onScanSuccess(decodedText, decodedResult) {
+    console.log(`Scanned: ${decodedText}`);
+    
+    fetch('/dashboard', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `serial_number=${encodeURIComponent(decodedText)}`
+    })
+    .then(response => response.text())
+    .then(html => {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        
+        const ticketCard = doc.querySelector('.card-body');
+        if (ticketCard && !doc.querySelector('.alert-danger')) {
+            displayTicketDetails(doc);
+        } else {
+            showTicketNotFound();
+        }
+    })
+    .catch(error => {
+        console.error('Error fetching ticket:', error);
+        showTicketNotFound();
+    });
+}
+
+function displayTicketDetails(doc) {
+    document.getElementById('ticket-not-found').style.display = 'none';
+    
+    const rows = doc.querySelectorAll('.card-body p');
+    
+    rows.forEach(row => {
+        const text = row.textContent;
+        if (text.includes('Serial Number:')) {
+            document.getElementById('ticket-serial').textContent = text.split(':')[1].trim();
+        } else if (text.includes('Buyer Name:')) {
+            document.getElementById('ticket-buyer').textContent = text.split(':')[1].trim();
+        } else if (text.includes('Contact Number:')) {
+            document.getElementById('ticket-contact').textContent = text.split(':')[1].trim();
+        } else if (text.includes('Ticket Type:')) {
+            const badge = row.querySelector('.badge');
+            if (badge) {
+                const span = document.createElement('span');
+                span.className = badge.className;
+                span.textContent = badge.textContent;
+                document.getElementById('ticket-type').innerHTML = '';
+                document.getElementById('ticket-type').appendChild(span);
+            }
+        } else if (text.includes('Payment Status:')) {
+            const badge = row.querySelector('.badge');
+            if (badge) {
+                const span = document.createElement('span');
+                span.className = badge.className;
+                span.textContent = badge.textContent;
+                document.getElementById('ticket-payment').innerHTML = '';
+                document.getElementById('ticket-payment').appendChild(span);
+            }
+        } else if (text.includes('Purchase Date:')) {
+            document.getElementById('ticket-date').textContent = text.split(':')[1].trim();
+        } else if (text.includes('Check-in Status:')) {
+            const badge = row.querySelector('.badge');
+            if (badge) {
+                const span = document.createElement('span');
+                span.className = badge.className;
+                span.textContent = badge.textContent;
+                document.getElementById('ticket-checkin').innerHTML = '';
+                document.getElementById('ticket-checkin').appendChild(span);
+            }
+        }
+    });
+    
+    const markUsedForm = doc.querySelector('form[action*="mark-used"]');
+    const checkinContainer = document.getElementById('checkin-button-container');
+    checkinContainer.innerHTML = '';
+    
+    if (markUsedForm) {
+        const serialNumber = document.getElementById('ticket-serial').textContent;
+        checkinContainer.innerHTML = `
+            <form method="POST" action="/mark-used/${serialNumber}">
+                <button type="submit" class="btn btn-success btn-lg">
+                    <i class="bi bi-check-circle-fill"></i> Mark as Checked In
+                </button>
+            </form>
+        `;
+    }
+    
+    document.getElementById('ticket-details').style.display = 'block';
+    
+    if (html5QrcodeScanner) {
+        html5QrcodeScanner.pause();
+        document.getElementById('scanner-status').innerHTML = 
+            '<button class="btn btn-primary" onclick="resumeScanner()"><i class="bi bi-arrow-repeat"></i> Scan Another Ticket</button>';
+    }
+}
+
+function showTicketNotFound() {
+    document.getElementById('ticket-details').style.display = 'none';
+    document.getElementById('ticket-not-found').style.display = 'block';
+    
+    setTimeout(() => {
+        document.getElementById('ticket-not-found').style.display = 'none';
+    }, 3000);
+}
+
+function resumeScanner() {
+    document.getElementById('ticket-details').style.display = 'none';
+    if (html5QrcodeScanner) {
+        html5QrcodeScanner.resume();
+        document.getElementById('scanner-status').innerHTML = 
+            '<p class="text-muted"><i class="bi bi-info-circle"></i> Position the QR code within the camera view</p>';
+    }
+}
+
+function onScanFailure(error) {
+}
+
+html5QrcodeScanner = new Html5QrcodeScanner(
+    "reader",
+    { fps: 10, qrbox: {width: 250, height: 250} },
+    false
+);
+html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+</script>
+{% endblock %}
